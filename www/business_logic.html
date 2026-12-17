@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>業務邏輯文件</title>
+<style>
+  body{font-family:sans-serif;max-width:900px;margin:2rem auto;padding:0 1rem;line-height:1.6}
+  .flow{display:flex;flex-wrap:wrap;gap:1rem;justify-content:center;margin:1.5rem 0}
+  .box{padding:.8rem 1.2rem;border:2px solid #333;border-radius:8px;background:#fafafa;text-align:center;min-width:140px}
+  .arrow{align-self:center;font-size:1.5rem;color:#555}
+  table{width:100%;border-collapse:collapse;margin:1rem 0;font-size:.9rem}
+  th,td{border:1px solid #ccc;padding:.5rem;text-align:center}
+  th{background:#eee}
+  .views li{margin:.4rem 0}
+  code{background:#f4f4f4;padding:.1rem .4rem;border-radius:4px}
+  pre{background:#1e1e1e;color:#d4d4d4;padding:1rem;border-radius:6px;overflow-x:auto;font-size:.85rem}
+</style>
+</head>
+<body>
+<h1>業務邏輯與 API 設計</h1>
+
+<h2>1. 業務流程圖</h2>
+<div class="flow">
+  <div class="box">建檔<br>(病人/醫師)</div>
+  <span class="arrow">→</span>
+  <div class="box">管理員排班<br>(防同醫師同日同時段重複)</div>
+  <span class="arrow">→</span>
+  <div class="box">病人預約<br>(max_quota、同一日同時段不重複、可取消)</div>
+  <span class="arrow">→</span>
+  <div class="box">醫師看診開藥<br>(snapshot_price 抓 unit_price、is_nhi=1 免費、自費收費、total_amount=reg_fee+copay_fee)</div>
+  <span class="arrow">→</span>
+  <div class="box">查詢病歷</div>
+</div>
+
+<h2>2. 角色權限表 (Header: X-Role)</h2>
+<table>
+<thead><tr><th>資源</th><th>GET</th><th>POST</th><th>PUT</th><th>DELETE</th></tr></thead>
+<tbody>
+<tr><td>appointments</td><td>admin,doctor,patient</td><td>patient,admin</td><td>-</td><td>patient,admin</td></tr>
+<tr><td>schedules</td><td>admin,doctor,patient</td><td>admin</td><td>admin</td><td>admin</td></tr>
+<tr><td>records</td><td>admin,doctor,patient</td><td>doctor,admin</td><td>-</td><td>-</td></tr>
+<tr><td>medicines</td><td>admin,doctor,patient</td><td>admin</td><td>admin</td><td>-</td></tr>
+<tr><td>doctors</td><td>admin,doctor,patient</td><td>admin</td><td>admin</td><td>-</td></tr>
+<tr><td>patients</td><td>doctor,admin</td><td>patient,admin</td><td>patient,admin</td><td>-</td></tr>
+</tbody>
+</table>
+
+<h2>3. 資料庫 VIEW</h2>
+<ul class="views">
+<li><strong>v_patient_appointments</strong>：病人完整預約紀錄（含醫師、排班、掛號費）</li>
+<li><strong>v_doctor_schedules</strong>：醫師排班明細（含剩餘名額、已掛號數）</li>
+<li><strong>v_medical_records</strong>：病歷主檔與醫師資訊關聯</li>
+<li><strong>v_prescription_details</strong>：處方明細（藥品、單價、健保、實收金額）</li>
+<li><strong>v_medicines</strong>：藥品主檔（單價、健保碼、啟用狀態）</li>
+</ul>
+
+<h2>4. 端點路徑與 curl 範例</h2>
+<p>基礎路徑：<code>http://localhost:8000/api/xxx.php</code>（如 <code>/api/appointments.php</code>、<code>/api/schedules.php</code>、<code>/api/records.php</code>、<code>/api/medicines.php</code>、<code>/api/doctors.php</code>、<code>/api/patients.php</code>）</p>
+
+<pre># 病人建立預約
+curl -X POST "http://localhost:8000/api/appointments.php" \
+  -H "Content-Type: application/json" \
+  -H "X-Role: patient" \
+  -d '{"pid":1,"schedule_id":1}'
+
+# 病人取消自己的預約
+curl -X DELETE "http://localhost:8000/api/appointments.php" \
+  -H "Content-Type: application/json" \
+  -H "X-Role: patient" \
+  -d '{"pid":1,"schedule_id":1}'
+</pre>
+</body>
+</html>
