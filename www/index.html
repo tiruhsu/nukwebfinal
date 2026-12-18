@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>診所掛號系統</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>診所掛號系統</h1>
+    <div class="roles" role="group" aria-label="切換身分">
+      <button data-role="patient">病人</button>
+      <button data-role="doctor">醫師</button>
+      <button data-role="admin">管理員</button>
+    </div>
+  </header>
+
+  <div class="bar">
+    <nav id="tabs" aria-label="功能"></nav>
+    <div id="who"></div>
+  </div>
+
+  <main id="view"></main>
+
+  <footer>
+    <a href="business_logic.html">業務邏輯與 API 說明</a>
+    <a href="db_test.php">資料庫連線測試</a>
+  </footer>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>
