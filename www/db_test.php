@@ -14,7 +14,7 @@
 </head>
 <body>
     <h1>NuKWebFinal - Database Connection Test</h1>
-    <p><a href="/business_logic.html">業務邏輯與 API 說明</a></p>
+    <p><a href="/">回首頁</a>　<a href="/business_logic.html">業務邏輯與 API 說明</a></p>
     
     <?php
     $host = 'db';
