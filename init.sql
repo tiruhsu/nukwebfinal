@@ -5,7 +5,8 @@ SET NAMES utf8mb4;
 -- 1. doctor 表
 CREATE TABLE `doctor` (
     `did` INT AUTO_INCREMENT PRIMARY KEY,
-    `doctor_name` VARCHAR(100) NOT NULL
+    `doctor_name` VARCHAR(100) NOT NULL,
+    UNIQUE KEY `uq_doctor_name` (`doctor_name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 INSERT INTO `doctor` (`doctor_name`) VALUES

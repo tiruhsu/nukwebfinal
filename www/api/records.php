@@ -76,9 +76,16 @@ function handle_get(PDO $pdo): void
         // 依 rid 分組
         $prescription_map = [];
         foreach ($prescriptions as $presc) {
+            // 使用白名單挑選保留的欄位：mid, medicine_name, snapshot_price, quantity, dosage, is_nhi, line_copay
+            $whitelist = ['mid', 'medicine_name', 'snapshot_price', 'quantity', 'dosage', 'is_nhi', 'line_copay'];
+            $filtered = [];
+            foreach ($whitelist as $key) {
+                if (array_key_exists($key, $presc)) {
+                    $filtered[$key] = $presc[$key];
+                }
+            }
             $rid_key = $presc['rid'];
-            unset($presc['rid'], $presc['pid'], $presc['patient_name'], $presc['did'], $presc['doctor_name'], $presc['is_nhi'], $presc['line_copay']);
-            $prescription_map[$rid_key][] = $presc;
+            $prescription_map[$rid_key][] = $filtered;
         }
         
         foreach ($records as &$record) {
@@ -87,6 +94,29 @@ function handle_get(PDO $pdo): void
     }
     
     json_ok($records);
+}
+
+/**
+ * Calculate prescription copay based on NHI status
+ * @param int $unit_price Unit price of medicine
+ * @param int $quantity Quantity prescribed
+ * @param int $is_nhi 1 if NHI covered, 0 otherwise
+ * @return int Calculated copay fee (0 if NHI, otherwise unit_price * quantity)
+ */
+function calculate_prescription_copay(int $unit_price, int $quantity, int $is_nhi): int
+{
+    return $is_nhi === 1 ? 0 : $unit_price * $quantity;
+}
+
+/**
+ * Calculate total amount from registration fee and copay fee
+ * @param int $reg_fee Registration fee
+ * @param int $copay_fee Copay fee
+ * @return int Total amount
+ */
+function calculate_total_amount(int $reg_fee, int $copay_fee): int
+{
+    return $reg_fee + $copay_fee;
 }
 
 /**
@@ -171,13 +201,11 @@ function handle_post(PDO $pdo): void
                 json_error("第 " . ($index + 1) . " 筆處方藥品不存在或已停用", 400);
             }
             
-            // 計算自費金額
+            // 計算自費金額 (使用 helper 函數)
             $unit_price = (int)$medicine['unit_price'];
             $is_nhi = (int)$medicine['is_nhi'];
             
-            if ($is_nhi === 0) {
-                $copay_fee += $unit_price * $quantity;
-            }
+            $copay_fee += calculate_prescription_copay($unit_price, $quantity, $is_nhi);
             
             $prescription_details[] = [
                 'mid' => $mid,
@@ -187,7 +215,7 @@ function handle_post(PDO $pdo): void
             ];
         }
         
-        $total_amount = $reg_fee + $copay_fee;
+        $total_amount = calculate_total_amount($reg_fee, $copay_fee);
         
         // 建立病歷
         $stmt = $pdo->prepare(

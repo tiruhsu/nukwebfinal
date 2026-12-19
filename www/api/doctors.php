@@ -66,12 +66,24 @@ function handle_post(PDO $pdo): void
         json_error('doctor_name 不可為空', 400);
     }
     
-    $stmt = $pdo->prepare('INSERT INTO doctor (doctor_name) VALUES (?)');
-    $stmt->execute([$doctor_name]);
+    $result = db_transaction(function (PDO $pdo) use ($doctor_name) {
+        // 檢查醫師姓名是否已存在 (FOR UPDATE: 鎖定行防止競態條件)
+        $stmt = $pdo->prepare('SELECT did FROM doctor WHERE doctor_name = ? FOR UPDATE');
+        $stmt->execute([$doctor_name]);
+        if ($stmt->fetch()) {
+            json_error('醫師姓名已存在', 409);
+        }
+        
+        // 插入新醫師
+        $stmt = $pdo->prepare('INSERT INTO doctor (doctor_name) VALUES (?)');
+        $stmt->execute([$doctor_name]);
+        
+        $did = (int)$pdo->lastInsertId();
+        
+        return ['did' => $did, 'doctor_name' => $doctor_name];
+    });
     
-    $did = (int)$pdo->lastInsertId();
-    
-    json_ok(['did' => $did, 'doctor_name' => $doctor_name], 201);
+    json_ok($result, 201);
 }
 
 /**
@@ -98,15 +110,27 @@ function handle_put(PDO $pdo): void
         json_error('doctor_name 不可為空', 400);
     }
     
-    // 檢查醫師是否存在
-    $stmt = $pdo->prepare('SELECT did FROM doctor WHERE did = ?');
-    $stmt->execute([$did]);
-    if (!$stmt->fetch()) {
-        json_error('醫師不存在', 404);
-    }
+    $result = db_transaction(function (PDO $pdo) use ($did, $doctor_name) {
+        // 檢查醫師是否存在 (FOR UPDATE: 鎖定行)
+        $stmt = $pdo->prepare('SELECT did FROM doctor WHERE did = ? FOR UPDATE');
+        $stmt->execute([$did]);
+        if (!$stmt->fetch()) {
+            json_error('醫師不存在', 404);
+        }
+        
+        // 檢查醫師姓名是否已被其他醫師使用 (FOR UPDATE: 鎖定行, 排除自身)
+        $stmt = $pdo->prepare('SELECT did FROM doctor WHERE doctor_name = ? AND did <> ? FOR UPDATE');
+        $stmt->execute([$doctor_name, $did]);
+        if ($stmt->fetch()) {
+            json_error('醫師姓名已存在', 409);
+        }
+        
+        // 更新醫師姓名
+        $stmt = $pdo->prepare('UPDATE doctor SET doctor_name = ? WHERE did = ?');
+        $stmt->execute([$doctor_name, $did]);
+        
+        return ['did' => $did, 'doctor_name' => $doctor_name];
+    });
     
-    $stmt = $pdo->prepare('UPDATE doctor SET doctor_name = ? WHERE did = ?');
-    $stmt->execute([$doctor_name, $did]);
-    
-    json_ok(['did' => $did, 'doctor_name' => $doctor_name]);
+    json_ok($result);
 }

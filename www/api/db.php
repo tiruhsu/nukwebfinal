@@ -4,9 +4,6 @@
  * PDO connection to clinic_db with utf8mb4
  */
 
-// Set JSON content type header
-header('Content-Type: application/json; charset=utf-8');
-
 /**
  * Get PDO connection instance
  * @return PDO
@@ -31,6 +28,9 @@ function get_pdo(): PDO
         } catch (PDOException $e) {
             // Log error internally, don't expose details
             error_log('Database connection failed: ' . $e->getMessage());
+            if (!headers_sent()) {
+                header('Content-Type: application/json; charset=utf-8');
+            }
             http_response_code(500);
             echo json_encode(['ok' => false, 'error' => '資料庫連線失敗'], JSON_UNESCAPED_UNICODE);
             exit;
@@ -47,6 +47,9 @@ function get_pdo(): PDO
  */
 function json_ok(mixed $data, int $code = 200): never
 {
+    if (!headers_sent()) {
+        header('Content-Type: application/json; charset=utf-8');
+    }
     http_response_code($code);
     echo json_encode(['ok' => true, 'data' => $data], JSON_UNESCAPED_UNICODE);
     exit;
@@ -59,6 +62,9 @@ function json_ok(mixed $data, int $code = 200): never
  */
 function json_error(string $msg, int $code = 400): never
 {
+    if (!headers_sent()) {
+        header('Content-Type: application/json; charset=utf-8');
+    }
     http_response_code($code);
     echo json_encode(['ok' => false, 'error' => $msg], JSON_UNESCAPED_UNICODE);
     exit;
@@ -78,6 +84,10 @@ function read_json_body(): array
     $data = json_decode($raw, true);
     if (json_last_error() !== JSON_ERROR_NONE) {
         json_error('無效的 JSON 格式', 400);
+    }
+    
+    if (!is_array($data)) {
+        json_error('JSON 內容必須為物件或陣列', 400);
     }
     
     return $data ?? [];

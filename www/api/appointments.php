@@ -89,8 +89,8 @@ function handle_post(PDO $pdo): void
     $schedule_id = (int)$schedule_id;
     
     $result = db_transaction(function (PDO $pdo) use ($pid, $schedule_id) {
-        // 檢查病人是否存在
-        $stmt = $pdo->prepare('SELECT pid FROM patient WHERE pid = ?');
+        // 檢查病人是否存在 (FOR UPDATE: 序列化同一病人的並發掛號)
+        $stmt = $pdo->prepare('SELECT pid FROM patient WHERE pid = ? FOR UPDATE');
         $stmt->execute([$pid]);
         if (!$stmt->fetch()) {
             json_error('病人不存在', 404);
@@ -127,12 +127,12 @@ function handle_post(PDO $pdo): void
             json_error('班表已額滿', 409);
         }
         
-        // 檢查同一病人同一日同一時段不重複掛號
+        // 檢查同一病人同一日同時段的重複掛號 (FOR UPDATE)
         $stmt = $pdo->prepare(
             'SELECT a.pid 
              FROM appointment a
              JOIN work_schedule ws ON a.schedule_id = ws.schedule_id
-             WHERE a.pid = ? AND ws.work_date = ? AND ws.shift = ?'
+             WHERE a.pid = ? AND ws.work_date = ? AND ws.shift = ? FOR UPDATE'
         );
         $stmt->execute([$pid, $schedule['work_date'], $schedule['shift']]);
         if ($stmt->fetch()) {
